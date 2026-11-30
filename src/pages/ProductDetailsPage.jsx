@@ -9,9 +9,14 @@ import {
   Stack,
   Typography,
 } from "@mui/material";
-import { Link as RouterLink, useParams } from "react-router-dom";
+import {
+  Link as RouterLink,
+  useNavigate,
+  useParams,
+} from "react-router-dom";
 
 import api from "../api/axios";
+import { useAuth } from "../context/AuthContext";
 
 const formatPrice = (price) =>
   new Intl.NumberFormat("en-PH", {
@@ -21,10 +26,14 @@ const formatPrice = (price) =>
 
 export default function ProductDetailsPage() {
   const { id } = useParams();
+  const navigate = useNavigate();
+  const { isAdmin } = useAuth();
 
   const [product, setProduct] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [adding, setAdding] = useState(false);
   const [error, setError] = useState("");
+  const [message, setMessage] = useState("");
 
   useEffect(() => {
     let active = true;
@@ -34,6 +43,7 @@ export default function ProductDetailsPage() {
         setLoading(true);
         setError("");
         setProduct(null);
+        setMessage("");
 
         const [productResponse, categoriesResponse] =
           await Promise.all([
@@ -82,6 +92,53 @@ export default function ProductDetailsPage() {
     };
   }, [id]);
 
+  // Add selected product to the shopping cart.
+  const handleAddToCart = async () => {
+    try {
+      setAdding(true);
+      setMessage("");
+      setError("");
+
+      const cartResponse = await api.get("/carts");
+      const carts = cartResponse.data.data || [];
+
+      let cart;
+
+      if (carts.length > 0) {
+        cart = carts[0];
+      } else {
+        const newCartResponse = await api.post("/carts");
+        cart = newCartResponse.data.data;
+      }
+
+      await api.post("/cart-items", {
+        cart_id: cart.id,
+        product_id: product.id,
+        quantity: 1,
+      });
+
+      setMessage(`${product.name} was added to your cart!`);
+    } catch (err) {
+      console.error("Failed to add product to cart:", err);
+
+      setError(
+        err.response?.data?.message ||
+        "Unable to add this product to your cart."
+      );
+    } finally {
+      setAdding(false);
+    }
+  };
+
+  // Buy only the selected product without changing the cart.
+  const handleBuyNow = () => {
+    navigate("/checkout", {
+      state: {
+        buyNowProduct: product,
+      },
+    });
+  };
+
   return (
     <main className="page-container">
       <Button component={RouterLink} to="/" sx={{ mb: 2 }}>
@@ -95,7 +152,7 @@ export default function ProductDetailsPage() {
             Loading product details...
           </Typography>
         </Stack>
-      ) : error ? (
+      ) : error && !product ? (
         <Alert severity="error">{error}</Alert>
       ) : product ? (
         <Card
@@ -150,10 +207,51 @@ export default function ProductDetailsPage() {
               {product.description || "No description provided."}
             </Typography>
 
+            {message && (
+              <Alert severity="success">{message}</Alert>
+            )}
+
+            {error && (
+              <Alert severity="error">{error}</Alert>
+            )}
+
+            {!isAdmin && (
+              <Stack
+                direction={{ xs: "column", sm: "row" }}
+                spacing={2}
+                sx={{ width: "100%" }}
+              >
+                <Button
+                  variant="contained"
+                  onClick={handleAddToCart}
+                  disabled={
+                    adding || Number(product.stock) < 1
+                  }
+                >
+                  {adding
+                    ? "Adding..."
+                    : Number(product.stock) < 1
+                    ? "Out of Stock"
+                    : "Add to Cart"}
+                </Button>
+
+                <Button
+                  variant="outlined"
+                  color="success"
+                  onClick={handleBuyNow}
+                  disabled={
+                    adding || Number(product.stock) < 1
+                  }
+                >
+                  Buy Now
+                </Button>
+              </Stack>
+            )}
+
             <Button
               component={RouterLink}
               to="/"
-              variant="contained"
+              variant="outlined"
             >
               Return to catalog
             </Button>

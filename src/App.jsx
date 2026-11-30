@@ -5,6 +5,9 @@ import { Route, Routes } from "react-router-dom";
 import MainLayout from "./layouts/MainLayout";
 import ProductListPage from "./pages/ProductListPage";
 import ProductDetailsPage from "./pages/ProductDetailsPage";
+import CartPage from "./pages/CartPage";
+import CheckoutPage from "./pages/CheckoutPage";
+import OrderHistoryPage from "./pages/OrderHistoryPage";
 import LoginPage from "./pages/LoginPage";
 import RegisterPage from "./pages/RegisterPage";
 import NotFoundPage from "./pages/NotFoundPage";
@@ -135,6 +138,12 @@ export default function App() {
             path="/products/:id"
             element={<ProductDetailsPage products={products} />}
           />
+
+          <Route path="/cart" element={<CartPage />} />
+
+          <Route path="/checkout" element={<CheckoutPage />} />
+
+          <Route path="/orders" element={<OrderHistoryPage />} />
         </Route>
 
         <Route path="*" element={<NotFoundPage />} />
